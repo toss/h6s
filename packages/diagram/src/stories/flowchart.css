@@ -1,0 +1,231 @@
+.h6s-diagram-demo {
+  min-height: 100vh;
+  padding: clamp(20px, 4vw, 56px);
+  background: #f3f5f8;
+  color: #17243b;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+.h6s-diagram-demo *,
+.h6s-diagram-demo {
+  box-sizing: border-box;
+}
+
+.diagram-intro,
+.diagram-workspace {
+  max-width: 1480px;
+  margin: 0 auto;
+}
+
+.diagram-intro {
+  margin-bottom: 24px;
+}
+
+.diagram-intro h1 {
+  margin: 0;
+  font-size: clamp(26px, 4vw, 40px);
+  letter-spacing: -0.04em;
+}
+
+.diagram-intro p {
+  margin: 4px 0 0;
+  color: #46536a;
+}
+
+.diagram-workspace {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.85fr) repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.diagram-panel {
+  overflow: hidden;
+  border: 1px solid #dce1ea;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.diagram-panel > h2,
+.diagram-editor > label {
+  display: block;
+  margin: 0;
+  padding: 12px 15px;
+  border-bottom: 1px solid #dce1ea;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.diagram-editor textarea {
+  display: block;
+  width: 100%;
+  min-height: 370px;
+  padding: 12px 15px;
+  resize: vertical;
+  border: 0;
+  border-bottom: 1px solid #dce1ea;
+  outline-offset: -2px;
+  color: #183052;
+  background: #f8faff;
+  font: 12px/1.55 ui-monospace, monospace;
+}
+
+.diagram-editor textarea[aria-invalid="true"] {
+  border-bottom-color: #a62f20;
+}
+
+.diagram-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 10px 12px 0;
+}
+
+.diagram-actions button {
+  border: 1px solid #d5deeb;
+  border-radius: 7px;
+  padding: 6px 9px;
+  background: #fff;
+  color: #29446d;
+  cursor: pointer;
+  font: inherit;
+}
+
+.diagram-actions button:hover {
+  background: #eef4ff;
+}
+
+.diagram-diagnostics {
+  padding: 9px 12px;
+  overflow-wrap: anywhere;
+  color: #32445f;
+  font-size: 12px;
+}
+
+.diagram-diagnostics p {
+  margin: 0;
+}
+
+.diagram-diagnostics ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  color: #a02a18;
+}
+
+.diagram-preview {
+  min-height: 320px;
+  max-height: 600px;
+  overflow: auto;
+}
+
+.diagram-preview > svg,
+.diagram-html-stage {
+  display: block;
+  margin-inline: auto;
+}
+
+.diagram-preview > p {
+  padding-inline: 16px;
+}
+
+.diagram-svg-panel .diagram-preview {
+  color: #526697;
+  background: radial-gradient(#c7d2ee 1px, #f6f8ff 1px) 0 0 / 14px 14px;
+}
+
+.diagram-shape rect {
+  fill: #fff;
+  stroke: #9dadce;
+}
+
+.diagram-shape[data-kind="decision"] rect {
+  fill: #e8edff;
+  stroke: #5b6caa;
+  stroke-dasharray: 4 2;
+}
+
+.diagram-shape[data-kind="start"] rect,
+.diagram-shape[data-kind="end"] rect {
+  fill: #dfe9ff;
+}
+
+.diagram-shape text {
+  fill: #263d6d;
+  font: 600 12px ui-monospace, monospace;
+}
+
+.diagram-edge-label text {
+  fill: currentColor;
+  stroke: #fff;
+  stroke-width: 4px;
+  paint-order: stroke;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.diagram-html-panel .diagram-preview {
+  color: #856746;
+  background: #fcf7ed;
+}
+
+.diagram-html-stage {
+  position: relative;
+}
+
+.diagram-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid #d6c6ad;
+  border-left: 3px solid #a9875c;
+  border-radius: 7px;
+  background: #fffefa;
+  color: #3c2b1c;
+  box-shadow: 0 2px 4px #42291914;
+}
+
+.diagram-card[data-kind="decision"] {
+  border-left-color: #a35718;
+  background: #fff2d7;
+}
+
+.diagram-card[data-kind="end"] {
+  border-left-color: #407660;
+  background: #eff8f2;
+}
+
+.diagram-card span {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.diagram-card strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+@media (max-width: 1160px) {
+  .diagram-workspace {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .diagram-editor {
+    grid-column: 1 / -1;
+  }
+
+  .diagram-editor textarea {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 680px) {
+  .diagram-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

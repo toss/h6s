@@ -1,0 +1,48 @@
+.diagram-erd .diagram-intro,
+.diagram-erd .diagram-workspace {
+  max-width: 1480px;
+}
+
+.diagram-erd .diagram-workspace {
+  grid-template-columns: minmax(250px, 1fr) minmax(0, 3fr);
+}
+
+.diagram-erd .diagram-preview {
+  background: #f7faff;
+}
+
+.diagram-erd-canvas {
+  font: 12px ui-monospace, monospace;
+  fill: #263952;
+}
+
+.diagram-erd-title,
+.diagram-erd-key {
+  font-weight: 700;
+}
+
+.diagram-erd-type,
+.diagram-erd-key {
+  fill: #496589;
+  font-size: 10px;
+}
+
+.diagram-erd-cardinality {
+  fill: #334e75;
+  stroke: #f7faff;
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.diagram-erd button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media (max-width: 780px) {
+  .diagram-erd .diagram-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

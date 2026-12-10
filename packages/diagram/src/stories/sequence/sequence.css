@@ -1,0 +1,43 @@
+.diagram-sequence .diagram-intro,
+.diagram-sequence .diagram-workspace {
+  max-width: 1320px;
+}
+
+.diagram-sequence .diagram-workspace {
+  grid-template-columns: minmax(225px, 1fr) minmax(0, 3fr);
+}
+
+.diagram-sequence .diagram-preview {
+  min-height: 0;
+  background: #f7faff;
+}
+
+.diagram-sequence-canvas {
+  fill: #243c59;
+  font: 13px system-ui, sans-serif;
+}
+
+.diagram-sequence-message {
+  color: #315682;
+}
+
+.diagram-sequence-message[data-message-kind="response"] {
+  color: #236652;
+}
+
+.diagram-sequence-message text {
+  stroke: #f7faff;
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+
+.diagram-sequence button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (max-width: 760px) {
+  .diagram-sequence .diagram-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
