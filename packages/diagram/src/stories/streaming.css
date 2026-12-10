@@ -1,0 +1,136 @@
+.diagram-stream .diagram-intro,
+.diagram-stream .diagram-workspace {
+  max-width: 1040px;
+}
+
+.diagram-stream .diagram-workspace {
+  grid-template-columns: minmax(250px, 2fr) minmax(0, 3fr);
+}
+
+.diagram-stream-prompt {
+  margin: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #edf3fd;
+}
+
+.diagram-stream-prompt p {
+  margin: 3px 0 0;
+}
+
+.diagram-stream-controls {
+  padding-top: 0;
+}
+
+.diagram-stream-controls button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.diagram-stream-status {
+  margin: 0;
+  padding: 12px 14px;
+  color: #394b68;
+}
+
+.diagram-stream-events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.diagram-stream-events li {
+  padding: 8px 14px;
+  border-top: 1px solid #dce1ea;
+}
+
+.diagram-stream-events summary {
+  cursor: pointer;
+}
+
+.diagram-stream-events pre {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.diagram-stream-error {
+  margin: 2px 0 0;
+  color: #a02a18;
+}
+
+.diagram-stream-edit,
+.diagram-stream-message {
+  padding: 10px 14px;
+  border-top: 1px solid #dce1ea;
+}
+
+.diagram-stream-edit label {
+  font-weight: 700;
+}
+
+.diagram-stream-edit > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 5px;
+}
+
+.diagram-stream-edit input,
+.diagram-stream-edit button {
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid #d5deeb;
+  border-radius: 7px;
+  background: #fff;
+  color: #29446d;
+  font: inherit;
+}
+
+.diagram-stream-edit input {
+  flex: 1;
+}
+
+.diagram-stream-edit button,
+.diagram-stream-message summary {
+  cursor: pointer;
+}
+
+.diagram-stream-edit p {
+  margin: 6px 0 0;
+  color: #394b68;
+  font-size: 12px;
+}
+
+.diagram-stream-previews {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.diagram-stream-placeholder {
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .diagram-stream .diagram-shape {
+    animation: diagram-node-appear 220ms ease-out;
+  }
+
+  @keyframes diagram-node-appear {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@media (max-width: 720px) {
+  .diagram-stream .diagram-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
