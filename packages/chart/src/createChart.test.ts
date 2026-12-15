@@ -184,6 +184,6 @@ describe("replayChart", () => {
     );
     expect(() => replayChart(snapshot(), [{ ...valid, rowId: "unknown" }])).toThrow(/events\[0\]/);
     expect(() => replayChart(snapshot(), {})).toThrow(/events/);
-    expect(() => replayChart(input, [])).toThrow(TypeError);
+    expect(() => replayChart(input as ChartSnapshot, [])).toThrow(TypeError);
   });
 });

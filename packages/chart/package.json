@@ -17,6 +17,16 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
+    },
+    "./react": {
+      "import": {
+        "types": "./dist/react.d.ts",
+        "default": "./dist/react.js"
+      },
+      "require": {
+        "types": "./dist/react.d.cts",
+        "default": "./dist/react.cjs"
+      }
     }
   },
   "repository": {
@@ -24,19 +34,27 @@
     "url": "git+https://github.com/toss/h6s.git",
     "directory": "packages/chart"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "prepack": "pnpm build",
-    "build": "tsup",
+    "build": "tsup src/index.ts src/react.ts --config ../../tsup.config.ts",
     "lint": "biome check src/",
     "lint:fix": "pnpm lint --write",
-    "typecheck": "tsc",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "devDependencies": {
+    "@storybook/react": "7.6.6",
+    "@testing-library/dom": "*",
+    "@testing-library/react": "*",
     "@types/node": "*",
     "@types/react": "*",
+    "@types/react-dom": "^18.3.7",
+    "jsdom": "*",
     "react": "*",
+    "react-dom": "*",
     "typescript": "*",
     "vitest": "*"
   },
@@ -44,10 +62,7 @@
     "react": ">= 18"
   },
   "peerDependenciesMeta": {
-    "react-dom": {
-      "optional": true
-    },
-    "react-native": {
+    "react": {
       "optional": true
     }
   }

@@ -16,6 +16,7 @@ import {
   assertChartInput,
   createChart,
   createChartModel,
+  replayChart,
 } from "./index";
 
 interface SalesRow {
@@ -128,7 +129,9 @@ test("keeps the application row type in the model", () => {
 test("keeps the application row type in the chart", () => {
   const chart = createChart(input);
   expectTypeOf(chart.getModel().series[0].points[0].row.channel).toEqualTypeOf<"online">();
-  expectTypeOf(createChart<SalesRow>(input)).toEqualTypeOf<Chart<SalesRow>>();
+  const typed = createChart<SalesRow>(input);
+  expectTypeOf(typed).toEqualTypeOf<Chart<SalesRow>>();
+  expectTypeOf(createChart(replayChart(typed.getInitialSnapshot(), typed.getEvents()))).toEqualTypeOf(typed);
 
   // @ts-expect-error 이벤트에 없는 ID 속성이다.
   chart.dispatch({ type: "series.visibility.toggle", rowId: "jan-online" } satisfies ChartCommand);

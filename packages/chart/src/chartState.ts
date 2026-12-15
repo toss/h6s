@@ -56,6 +56,21 @@ function getKnownIds(input: ChartInput): KnownIds {
   };
 }
 
+/** Creates a snapshot that keeps the state whose rows and series still exist in the input. */
+export function carryState(input: ChartInput, state: ChartState): ChartSnapshot {
+  const { rowId, seriesId } = getKnownIds(input);
+  return {
+    schemaVersion: 1,
+    data: input.data,
+    spec: input.spec,
+    state: {
+      selectedRowIds: state.selectedRowIds.filter((id) => rowId.has(id)),
+      selectedSeriesIds: state.selectedSeriesIds.filter((id) => seriesId.has(id)),
+      hiddenSeriesIds: state.hiddenSeriesIds.filter((id) => seriesId.has(id)),
+    },
+  };
+}
+
 function readId(value: unknown, known: ReadonlySet<string>, path: string): string {
   if (typeof value !== "string" || !known.has(value)) {
     fail(path, "expected the ID of an existing row or series");

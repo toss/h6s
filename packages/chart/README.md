@@ -3,7 +3,7 @@
 차트의 원본 데이터와 필드 매핑을 검증하고, 화면에 그릴 값을 계산하는 헤드리스 차트 라이브러리입니다.
 하나의 `ChartInput<Row>`에 `data`와 `spec`을 전달합니다. 같은 데이터에서 `spec`을 바꾸면 다른 차트를 표현할 수 있습니다.
 
-현재 제공하는 기능은 **입력 타입, 런타임 검증, 차트 모델 계산, 상태 관리와 replay**입니다. 모델과 상태 관리는 `line`, `bar`, `area`만 지원합니다. `useChart`, 렌더링 컴포넌트, 확대 영역과 drilldown 상태는 아직 제공하지 않습니다.
+현재 제공하는 기능은 **입력 타입, 런타임 검증, 차트 모델 계산, 상태 관리와 replay, React 훅**입니다. 모델과 상태 관리는 `line`, `bar`, `area`만 지원합니다. 렌더링 컴포넌트, 확대 영역과 drilldown 상태는 아직 제공하지 않습니다.
 
 ## 사용 예제
 
@@ -201,11 +201,48 @@ import { replayChart } from "@h6s/chart";
 const saved = JSON.stringify({ initial: chart.getInitialSnapshot(), events: chart.getEvents() });
 
 const { initial, events } = JSON.parse(saved);
-const restored = createChart(replayChart(initial, events));
+const restored = createChart(replayChart<SalesRow>(initial, events));
 ```
 
 `replayChart`는 결과가 확정된 `set` 이벤트만 받고, 잘못된 snapshot이나 이벤트에는 위치를 포함한 `TypeError`를 던집니다.
 `createChart`는 snapshot도 받습니다. 이때 이벤트 목록은 비어 있는 상태로 시작합니다.
+
+## React
+
+React 18 이상에서 `@h6s/chart/react`를 사용합니다. 화면은 `model`을 이용해 직접 그립니다.
+
+```tsx
+import { useChart } from "@h6s/chart/react";
+
+function SalesChart() {
+  const { model, toggleSeries } = useChart<SalesRow>(stackedInput);
+
+  return (
+    <ul>
+      {model.series.map((series) => (
+        <li key={series.id}>
+          <button type="button" aria-pressed={series.visible} onClick={() => toggleSeries(series.id)}>
+            {series.id}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+| 반환값 | 역할 |
+| --- | --- |
+| `model` | 현재 상태로 계산한 차트 모델 |
+| `toggleSeries(seriesId)` | 시리즈를 표시하거나 숨김 |
+| `toggleRow(rowId)` | 행을 선택하거나 선택 해제 |
+| `chart` | 다른 커맨드를 보내거나 snapshot과 이벤트를 저장할 때 사용 |
+
+- 새 `input` 객체를 전달하면 차트를 다시 만듭니다. 남아 있는 행과 시리즈의 상태는 유지하고 이벤트 기록은 새로 시작합니다. 컴포넌트 안에서 `input`을 만든다면 `useMemo`를 사용합니다.
+- 잘못된 `input`은 렌더링 중에 `TypeError`를 던집니다. 외부 데이터는 먼저 `assertChartInput`으로 검증합니다.
+- React 밖에서 만든 차트는 `useChartStore(chart)`로 연결합니다. 반환값은 `useChart`와 같습니다.
+
+SVG로 그린 전체 예제는 Storybook의 **Chart → useChart**에서 볼 수 있습니다.
 
 ## JSON 입력 검증
 
