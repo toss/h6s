@@ -1,1 +1,208 @@
 # @h6s/chart
+
+차트의 원본 데이터와 필드 매핑을 정의하고 검증하는 헤드리스 입력 계약입니다.
+하나의 `ChartInput<Row>`에 `data`와 `spec`을 전달합니다. 같은 데이터에서 `spec`을 바꾸면 다른 차트를 표현할 수 있습니다.
+
+현재 제공하는 기능은 **입력 타입과 런타임 검증**입니다. `useChart`, 렌더링 컴포넌트, 상태·커맨드·이벤트·replay는 아직 제공하지 않습니다.
+
+## 사용 예제
+
+```ts
+import { assertChartInput, type ChartInput } from "@h6s/chart";
+
+interface SalesRow {
+  id: string;
+  month: string;
+  channel: "online" | "offline";
+  revenue: number | null;
+}
+
+const input = {
+  data: {
+    keyField: "id",
+    rows: [
+      { id: "jan-online", month: "2026-01", channel: "online", revenue: 120 },
+      { id: "jan-offline", month: "2026-01", channel: "offline", revenue: null },
+    ],
+  },
+  spec: {
+    type: "bar",
+    x: { field: "month", type: "ordinal" },
+    y: { field: "revenue", type: "quantitative" },
+    series: { field: "channel" },
+  },
+} satisfies ChartInput<SalesRow>;
+
+// 타입 검사로 알 수 없는 ID 중복, 비정상 숫자 등도 검증합니다.
+assertChartInput(input);
+
+// 같은 행 데이터를 선 차트의 입력으로 사용할 수 있습니다.
+const lineInput = {
+  data: input.data,
+  spec: { ...input.spec, type: "line" },
+} satisfies ChartInput<SalesRow>;
+```
+
+`month`는 x축, `revenue`는 y축, `channel`은 시리즈를 묶는 기준입니다.
+시리즈별 배열을 따로 만들지 않고 모든 관측값을 평평한 `rows` 배열에 넣습니다.
+
+## 기본 타입
+
+```ts
+type ChartValue = string | number | boolean | null;
+type ChartRow = Readonly<Record<string, ChartValue>>;
+
+interface ChartData<Row extends Record<keyof Row, ChartValue> = ChartRow> {
+  readonly keyField: FieldOf<Row, string>;
+  readonly rows: readonly Readonly<Row>[];
+}
+
+interface ChartInput<Row extends Record<keyof Row, ChartValue> = ChartRow> {
+  readonly data: ChartData<Row>;
+  readonly spec: ChartSpec<Row>;
+}
+```
+
+| 공개 타입 | 역할 |
+| --- | --- |
+| `ChartValue`, `ChartRow` | 행에 들어갈 수 있는 기본값과 읽기 전용 행 |
+| `ChartData<Row>` | 안정적인 행 ID 필드와 원본 행 배열 |
+| `FieldOf<Row, Value>` | 값이 `Value`에 해당하는 필드 이름만 선택 |
+| `FieldBinding<Row>` | 필드의 값 타입과 차트에서의 의미를 연결 |
+| `Quantitative<Row>` | 수치 필드 연결 |
+| `Category<Row>` | 명목·순서형 범주 필드 연결 |
+| `SeriesBinding<Row>` | 문자열 필드를 시리즈 식별자로 연결 |
+| `StackMode` | 막대·영역 차트의 누적 방식 |
+| `ChartSpec<Row>` | 차트 종류에 따라 필요한 필드를 구분하는 유니온 |
+| `ChartInput<Row>` | 데이터와 매핑을 하나로 묶는 최상위 입력 |
+
+`ChartInput<SalesRow>`처럼 구체적인 행 타입을 지정하면 필드 자동완성과 값 타입 검사를 제공합니다.
+인덱스 시그니처가 없는 일반 `interface`도 사용할 수 있습니다.
+행 타입을 생략한 `ChartInput`이나 문자열 인덱스 시그니처가 있는 행 타입은 동적 필드 이름을 허용하므로 런타임 검증이 필요합니다.
+
+## 필드 매핑
+
+| 의미 타입 | 용도 | 허용하는 값 |
+| --- | --- | --- |
+| `quantitative` | 매출·수량 등 크기 비교 | `number \| null` |
+| `temporal` | 시간 축 | UTC epoch milliseconds인 `number \| null` |
+| `nominal` | 순서 없는 분류 | `ChartValue` |
+| `ordinal` | 순서 있는 분류 | `ChartValue` |
+| `series` | 시리즈 그룹과 식별자 | `string` |
+
+숫자도 상품 코드나 등급으로 사용할 수 있으므로 범주 필드에 숫자와 불리언을 허용합니다.
+`series`는 `{ field: "channel" }`처럼 작성하며, 필드의 문자열 값을 시리즈 ID로 사용합니다.
+
+```ts
+import type { FieldBinding } from "@h6s/chart";
+
+const revenue: FieldBinding<SalesRow> = {
+  type: "quantitative",
+  field: "revenue",
+};
+
+// @ts-expect-error channel은 문자열이므로 수치 필드에 연결할 수 없습니다.
+const invalid: FieldBinding<SalesRow> = { type: "quantitative", field: "channel" };
+
+// @ts-expect-error SalesRow에 존재하지 않는 필드입니다.
+const typo: FieldBinding<SalesRow> = { type: "quantitative", field: "reveneu" };
+```
+
+| `spec.type` | 필수 매핑 | 선택 매핑 |
+| --- | --- | --- |
+| `line` | `x`, 수치 `y` | `series` |
+| `bar`, `area` | `x`, 수치 `y` | `series`, 누적 방식 `stack` |
+| `scatter`, `bubble` | `x`, 수치 `y` | 수치 `size`, `series` |
+| `pie`, `donut` | 범주 `category`, 수치 `value` | — |
+| `radar` | 범주 `category`, 수치 `value` | `series` |
+| `heatmap` | `x`, `y`, 수치 `value` | — |
+| `boxplot` | 범주 `category`, 수치 `min`, `q1`, `median`, `q3`, `max` | — |
+| `candlestick` | `x`, 수치 `open`, `high`, `low`, `close` | — |
+| `treemap`, `sunburst` | `parent`, 수치 `value` | — |
+
+위 표의 범주는 `nominal` 또는 `ordinal`입니다. 별도 제한이 없는 `x`, `y`는 네 가지 의미 타입을 모두 사용할 수 있습니다.
+버블 차트의 `size`는 선택 속성입니다. 실제 크기·좌표·정렬 계산은 렌더러의 책임입니다.
+
+## 누적
+
+`bar`와 `area`는 `stack: "stacked"`로 시리즈를 누적합니다. 생략하면 `"none"`과 같습니다.
+
+```ts
+const stackedInput = {
+  data: input.data,
+  spec: { ...input.spec, stack: "stacked" },
+} satisfies ChartInput<SalesRow>;
+```
+
+누적할 때는 같은 `x`와 시리즈를 가진 행이 하나만 있어야 합니다. 행이 여러 개면 앱에서 먼저 집계합니다.
+`line`은 `stack`을 허용하지 않으므로 누적 차트를 선 차트로 바꿀 때는 `stack`을 제거합니다.
+
+## JSON 입력 검증
+
+```ts
+const serialized = JSON.stringify(input);
+const restored: unknown = JSON.parse(serialized);
+
+assertChartInput(restored);
+// 여기부터 restored는 ChartInput입니다.
+```
+
+`assertChartInput(value: unknown): asserts value is ChartInput`은 정상 입력을 변경하지 않고 반환합니다.
+잘못된 입력에는 문제 위치를 포함한 `TypeError`를 던집니다. 예를 들어 두 번째 행의 매출 값이 잘못되면 `input.data.rows[1]["revenue"]`를 가리킵니다.
+구체적인 업무 타입인 `SalesRow`까지 검증하는 함수는 아니므로 업무 데이터 스키마는 앱에서 별도로 검사합니다.
+
+- `keyField` 값은 고유한 문자열이어야 합니다. 배열 인덱스로 행을 식별하지 않습니다.
+- 참조한 필드는 모든 행에 실제로 있어야 합니다. 결측값은 `null`로 명시하고 `0`과 구분합니다.
+- `Date`, 함수, `undefined`, `NaN`, `Infinity`, 중첩 객체·배열은 행 값으로 허용하지 않습니다.
+- 행 타입의 `revenue?: number`처럼 생략 가능한 속성은 허용하지 않습니다. `revenue: number | null`을 사용합니다.
+- 시간 필드는 숫자 여부를 검사합니다. 초와 밀리초를 수치만으로 구별할 수 없으므로 UTC epoch milliseconds 단위는 생산자가 지켜야 합니다.
+- `pie`와 `donut`의 값은 음수일 수 없습니다. `null`과 `0`은 허용합니다.
+- 빈 `rows`는 허용합니다. 이때도 필수 매핑과 입력 구조를 검사하며, 실제 필드·값 검사는 행이 들어왔을 때 수행합니다.
+- JSON으로 보존되는 일반 객체와 빈칸 없는 배열을 사용합니다. 접근자, 심벌 속성, 열거되지 않는 속성, 클래스 인스턴스는 허용하지 않습니다.
+- `input`, `data`, `spec`, 필드 매핑에는 정의되지 않은 속성을 허용하지 않습니다. 원본 행에는 추가 기본값 필드를 넣을 수 있습니다. TypeScript의 구조적 타입 검사와 별개인 런타임 규칙입니다.
+
+`readonly`는 TypeScript의 변경 방지 계약입니다. 런타임 객체를 동결하지는 않으며, 검증 함수도 원본을 정렬하거나 수정하지 않습니다.
+
+## 계층 데이터
+
+```ts
+interface HierarchyRow {
+  id: string;
+  parentId: string | null;
+  amount: number | null;
+}
+
+const tree = {
+  data: {
+    keyField: "id",
+    rows: [
+      { id: "all", parentId: null, amount: null },
+      { id: "online", parentId: "all", amount: 120 },
+      { id: "offline", parentId: "all", amount: 90 },
+    ],
+  },
+  spec: {
+    type: "treemap",
+    parent: { field: "parentId" },
+    value: { field: "amount", type: "quantitative" },
+  },
+} satisfies ChartInput<HierarchyRow>;
+
+assertChartInput(tree);
+```
+
+빈 배열을 제외하면 루트는 하나이며, 루트의 부모는 `null`입니다.
+모든 부모 ID는 실제 행을 가리켜야 하고, 연결되지 않은 구성 요소를 포함해 순환을 거부합니다.
+리프의 값은 음이 아닌 유한한 숫자여야 합니다. 부모 값은 `null` 또는 유한한 숫자를 허용하며, 이 검증 함수는 부모 합계를 계산하거나 덮어쓰지 않습니다.
+박스플롯 통계나 캔들 값 사이의 크기 관계 같은 추가 도메인 검증도 앱의 책임입니다.
+
+## 개발 검증
+
+```sh
+pnpm --filter @h6s/chart typecheck
+pnpm --filter @h6s/chart lint
+pnpm --filter @h6s/chart test
+pnpm --filter @h6s/chart build
+```
+
+타입 오류 회귀는 `typecheck`가, 런타임·계층 검증과 JSON 왕복·원본 불변성은 `test`가 확인합니다.

@@ -1,0 +1,114 @@
+import { expectTypeOf, test } from "vitest";
+
+import {
+  type Category,
+  type ChartData,
+  type ChartInput,
+  type ChartRow,
+  type ChartSpec,
+  type ChartValue,
+  type FieldBinding,
+  type FieldOf,
+  type Quantitative,
+  type SeriesBinding,
+  assertChartInput,
+} from "./index";
+
+interface SalesRow {
+  id: string;
+  month: string;
+  channel: "online" | "offline";
+  revenue: number | null;
+  time: number;
+}
+
+const input = {
+  data: {
+    keyField: "id",
+    rows: [{ id: "jan-online", month: "2026-01", channel: "online", revenue: 120, time: 1767225600000 }],
+  },
+  spec: {
+    type: "bar",
+    x: { field: "month", type: "ordinal" },
+    y: { field: "revenue", type: "quantitative" },
+    series: { field: "channel" },
+  },
+} satisfies ChartInput<SalesRow>;
+
+test("accepts interfaces without index signatures and preserves field types", () => {
+  expectTypeOf(input).toMatchTypeOf<ChartInput<SalesRow>>();
+  expectTypeOf<ChartValue>().toEqualTypeOf<string | number | boolean | null>();
+  expectTypeOf<FieldOf<SalesRow, string>>().toEqualTypeOf<"id" | "month" | "channel">();
+  expectTypeOf<FieldOf<SalesRow, number | null>>().toEqualTypeOf<"revenue" | "time">();
+  expectTypeOf<ChartData<SalesRow>["rows"]>().toEqualTypeOf<readonly Readonly<SalesRow>[]>();
+  expectTypeOf<FieldBinding<SalesRow>>().toMatchTypeOf<FieldBinding>();
+  expectTypeOf<Category<SalesRow>["type"]>().toEqualTypeOf<"nominal" | "ordinal">();
+  expectTypeOf<Quantitative<SalesRow>["field"]>().toEqualTypeOf<"revenue" | "time">();
+});
+
+test("accepts dynamic JSON after runtime validation without asserting an application row type", () => {
+  expectTypeOf<FieldOf<ChartRow, number | null>>().toEqualTypeOf<string>();
+  const candidate: unknown = JSON.parse(JSON.stringify(input));
+  assertChartInput(candidate);
+  expectTypeOf(candidate).toEqualTypeOf<ChartInput>();
+  expectTypeOf(candidate.data.rows).toEqualTypeOf<readonly ChartRow[]>();
+});
+
+test("rejects invalid field names and primitive kinds at compile time", () => {
+  // @ts-expect-error 필드 이름 오타
+  const typo: FieldBinding<SalesRow> = { type: "quantitative", field: "reveneu" };
+  // @ts-expect-error 문자열은 수치 필드가 될 수 없다.
+  const textValue: FieldBinding<SalesRow> = { type: "quantitative", field: "channel" };
+  // @ts-expect-error 시간 필드는 epoch milliseconds 숫자여야 한다.
+  const textTime: FieldBinding<SalesRow> = { type: "temporal", field: "month" };
+  // @ts-expect-error ID 필드는 문자열이어야 한다.
+  const numericId: ChartData<SalesRow> = { keyField: "time", rows: [] };
+  // @ts-expect-error 시리즈 필드는 문자열이어야 한다.
+  const numericSeries: SeriesBinding<SalesRow> = { field: "time" };
+  // @ts-expect-error null이 될 수 있는 ID는 허용하지 않는다.
+  const nullableId: ChartData<{ id: string | null }> = { keyField: "id", rows: [] };
+  // @ts-expect-error 문자열과 숫자가 혼합된 필드는 수치 필드가 될 수 없다.
+  const mixed: FieldBinding<{ value: string | number }> = { type: "quantitative", field: "value" };
+  expectTypeOf([typo, textValue, textTime, numericId, numericSeries, nullableId, mixed]).toBeArray();
+});
+
+test("rejects non-JSON and optional row fields at compile time", () => {
+  // @ts-expect-error Date 값은 허용하지 않는다.
+  expectTypeOf<ChartInput<{ id: string; time: Date }>>();
+  // @ts-expect-error 생략 가능한 필드 대신 null을 사용해야 한다.
+  expectTypeOf<ChartInput<{ id: string; revenue?: number }>>();
+  // @ts-expect-error undefined 값은 허용하지 않는다.
+  expectTypeOf<ChartInput<{ id: string; revenue: number | undefined }>>();
+  // @ts-expect-error 중첩 객체는 행의 값으로 허용하지 않는다.
+  expectTypeOf<ChartInput<{ id: string; nested: { amount: number } }>>();
+  // @ts-expect-error 함수 값은 허용하지 않는다.
+  expectTypeOf<ChartInput<{ id: string; calculate: () => number }>>();
+});
+
+test("requires the bindings for each chart kind", () => {
+  // @ts-expect-error 파이 차트에는 value가 필요하다.
+  const missingValue: ChartSpec<SalesRow> = { type: "pie", category: { field: "channel", type: "nominal" } };
+  // @ts-expect-error 선 차트에는 y가 필요하다.
+  const missingY: ChartSpec<SalesRow> = { type: "line", x: { field: "month", type: "ordinal" } };
+  // @ts-expect-error 수치 필드를 범주 역할에 연결할 수 없다.
+  const wrongCategory: Category<SalesRow> = { type: "quantitative", field: "revenue" };
+  const bubble: ChartSpec<SalesRow> = { ...input.spec, type: "bubble" };
+  const temporal: FieldBinding<SalesRow> = { type: "temporal", field: "time" };
+  const numericCategory: Category<SalesRow> = { type: "nominal", field: "revenue" };
+  const hierarchy: ChartInput<{ id: string; parentId: string | null; amount: number | null }> = {
+    data: { keyField: "id", rows: [] },
+    spec: { type: "treemap", parent: { field: "parentId" }, value: { field: "amount", type: "quantitative" } },
+  };
+  expectTypeOf([missingValue, missingY, wrongCategory, bubble, temporal, numericCategory, hierarchy]).toBeArray();
+});
+
+test("allows stack only in bar and area charts", () => {
+  const bar: ChartSpec<SalesRow> = { ...input.spec, stack: "stacked" };
+  const area: ChartSpec<SalesRow> = { ...input.spec, type: "area", stack: "none" };
+  // @ts-expect-error 정의되지 않은 누적 방식이다.
+  const unknownMode: ChartSpec<SalesRow> = { ...input.spec, stack: "percent" };
+  const stackedSpec = { ...input.spec, stack: "stacked" as const };
+  // @ts-expect-error 누적 막대를 선으로 바꿀 때는 stack을 제거해야 한다.
+  const stackedLine: ChartSpec<SalesRow> = { ...stackedSpec, type: "line" };
+  expectTypeOf([bar, area, unknownMode, stackedLine]).toBeArray();
+});
