@@ -121,6 +121,12 @@ pnpm storybook
 
 ## Other Packages
 
+### @h6s/chart
+
+Headless chart models for 13 chart types. It computes axis order, stacks, and shares; you draw the chart.
+
+[Documentation](https://h6s.dev/docs/chart/get-started) · [Package](./packages/chart/)
+
 ### @h6s/table
 
 > **Maintenance mode** — Stable, bug fixes only.
