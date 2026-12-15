@@ -1,6 +1,7 @@
 import { expectTypeOf, test } from "vitest";
 
 import {
+  type CartesianModel,
   type Category,
   type Chart,
   type ChartCommand,
@@ -8,9 +9,11 @@ import {
   type ChartInput,
   type ChartRow,
   type ChartSpec,
+  type ChartSpecOf,
   type ChartValue,
   type FieldBinding,
   type FieldOf,
+  type PieModel,
   type Quantitative,
   type SeriesBinding,
   assertChartInput,
@@ -119,7 +122,8 @@ test("allows stack only in bar and area charts", () => {
 });
 
 test("keeps the application row type in the model", () => {
-  const model = createChartModel<SalesRow>(input);
+  const typedInput: ChartInput<SalesRow, ChartSpecOf<SalesRow, "bar">> = input;
+  const model = createChartModel(typedInput);
   expectTypeOf(model.series[0].points[0].row).toEqualTypeOf<Readonly<SalesRow>>();
 
   const inferred = createChartModel(input);
@@ -131,8 +135,36 @@ test("keeps the application row type in the chart", () => {
   expectTypeOf(chart.getModel().series[0].points[0].row.channel).toEqualTypeOf<"online">();
   const typed = createChart<SalesRow>(input);
   expectTypeOf(typed).toEqualTypeOf<Chart<SalesRow>>();
+  expectTypeOf(chart.getModel()).toMatchTypeOf<CartesianModel>();
   expectTypeOf(createChart(replayChart(typed.getInitialSnapshot(), typed.getEvents()))).toEqualTypeOf(typed);
 
   // @ts-expect-error 이벤트에 없는 ID 속성이다.
   chart.dispatch({ type: "series.visibility.toggle", rowId: "jan-online" } satisfies ChartCommand);
+});
+
+test("narrows the model by chart type", () => {
+  const pie = createChartModel({
+    data: input.data,
+    spec: {
+      type: "pie",
+      category: { field: "channel", type: "nominal" },
+      value: { field: "revenue", type: "quantitative" },
+    },
+  });
+  expectTypeOf(pie).toMatchTypeOf<PieModel>();
+
+  const dynamic = createChartModel(input as ChartInput);
+  if (dynamic.type === "pie") {
+    expectTypeOf(dynamic).toEqualTypeOf<PieModel>();
+  }
+  // @ts-expect-error 종류를 확인하기 전에는 시리즈를 사용할 수 없다.
+  expectTypeOf(dynamic.series);
+
+  expectTypeOf(() =>
+    createChartModel({
+      data: input.data,
+      // @ts-expect-error 존재하지 않는 필드 이름이다.
+      spec: { type: "bar", x: { field: "month", type: "ordinal" }, y: { field: "reveneu", type: "quantitative" } },
+    }),
+  ).toBeFunction();
 });

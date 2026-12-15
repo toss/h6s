@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 
-import type { ChartModel, ChartPoint, ChartSeries } from "../index";
+import type { CartesianModel, ChartPoint, ChartSeries, ChartSpecOf } from "../index";
 import type { UseChartResult } from "../react";
 import "./chart.css";
 
@@ -11,11 +11,13 @@ export interface SalesRow {
   revenue: number | null;
 }
 
+export type SalesSpec = ChartSpecOf<SalesRow, "line" | "bar" | "area">;
+
 const size = { width: 552, height: 260, left: 44, right: 8, top: 36, bottom: 24 };
 const maxBarWidth = 24;
 
 /** Rounds the model's domain outward so the axis ends on readable numbers. */
-function createTicks([low, high]: ChartModel["y"]["domain"]): number[] {
+function createTicks([low, high]: CartesianModel["y"]["domain"]): number[] {
   const span = high - low || Math.abs(high) || 1;
   const magnitude = 10 ** Math.floor(Math.log10(span / 4));
   const step = [1, 2, 5, 10].map((factor) => factor * magnitude).find((value) => span / value <= 5)!;
@@ -24,7 +26,7 @@ function createTicks([low, high]: ChartModel["y"]["domain"]): number[] {
   return Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step);
 }
 
-function createScales({ x, y }: ChartModel<SalesRow>) {
+function createScales({ x, y }: CartesianModel<SalesRow>) {
   const ticks = createTicks(y.domain);
   const [low, high] = [ticks[0], ticks[ticks.length - 1]];
   const order = new Map(x.domain.map((value, index) => [value, index]));
@@ -80,7 +82,7 @@ export function SalesChart({
   title,
   stacked,
   result: { model, toggleSeries, toggleRow },
-}: { title: string; stacked: boolean; result: UseChartResult<SalesRow> }) {
+}: { title: string; stacked: boolean; result: UseChartResult<SalesRow, SalesSpec> }) {
   const [activeRowId, setActiveRowId] = useState<string | null>(null);
   const { ticks, band, toX, toY } = createScales(model);
   const colorOf = (series: ChartSeries<SalesRow>) => `var(--series-${model.series.indexOf(series) + 1})`;

@@ -9,16 +9,19 @@ import {
   validateSnapshot,
 } from "./chartState";
 import { type ChartModel, createChartModel } from "./createChartModel";
-import type { ChartInput, ChartRow, ChartValue } from "./types";
+import type { ChartInput, ChartRow, ChartSpec, ChartValue } from "./types";
 
 export type ChartDispatchResult =
   /** `event` is null when the chart was already in the requested state. */
   { ok: true; event: ChartEvent | null } | { ok: false; message: string };
 
-export interface Chart<Row extends Record<keyof Row, ChartValue> = ChartRow> {
-  getModel(): ChartModel<Row>;
-  getSnapshot(): ChartSnapshot<Row>;
-  getInitialSnapshot(): ChartSnapshot<Row>;
+export interface Chart<
+  Row extends Record<keyof Row, ChartValue> = ChartRow,
+  Spec extends ChartSpec<Row> = ChartSpec<Row>,
+> {
+  getModel(): ChartModel<Row, Spec["type"]>;
+  getSnapshot(): ChartSnapshot<Row, Spec>;
+  getInitialSnapshot(): ChartSnapshot<Row, Spec>;
   getEvents(): readonly ChartEvent[];
   /** Calls the listener after each change and returns a function that stops it. */
   subscribe(listener: () => void): () => void;
@@ -36,9 +39,10 @@ function toSnapshot(source: unknown): unknown {
 }
 
 /** Creates a chart from an input, or restores one from a snapshot. Throws a TypeError when the source is invalid. */
-export function createChart<Row extends Record<keyof Row, ChartValue> = ChartRow>(
-  source: ChartInput<Row> | ChartSnapshot<Row>,
-): Chart<Row> {
+export function createChart<
+  Row extends Record<keyof Row, ChartValue> = ChartRow,
+  Spec extends ChartSpec<Row> = ChartSpec<Row>,
+>(source: ChartInput<Row, Spec> | ChartSnapshot<Row, Spec>): Chart<Row, Spec> {
   const { snapshot: initialSnapshot, knownIds } = validateSnapshot(toSnapshot(source));
   const input: ChartInput = { data: initialSnapshot.data, spec: initialSnapshot.spec };
   const listeners = new Set<() => void>();
@@ -77,5 +81,5 @@ export function createChart<Row extends Record<keyof Row, ChartValue> = ChartRow
       return { ok: true, event };
     },
   };
-  return chart as unknown as Chart<Row>;
+  return chart as unknown as Chart<Row, Spec>;
 }

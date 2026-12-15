@@ -4,10 +4,12 @@ import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, test } from "vitest";
 
-import { type ChartInput, createChart, replayChart } from "./index";
+import { type ChartInput, type ChartRow, type ChartSpecOf, createChart, replayChart } from "./index";
 import { useChart, useChartStore } from "./react";
 
-const input: ChartInput = {
+type SeriesInput = ChartInput<ChartRow, ChartSpecOf<ChartRow, "line" | "bar">>;
+
+const input: SeriesInput = {
   data: {
     keyField: "id",
     rows: [
@@ -47,11 +49,11 @@ describe("useChart", () => {
   });
 
   test("keeps the state when only the spec changes and starts a new log", () => {
-    const { result, rerender } = renderHook((props: ChartInput) => useChart(props), { initialProps: input });
+    const { result, rerender } = renderHook((props: SeriesInput) => useChart(props), { initialProps: input });
     act(() => result.current.toggleSeries("online"));
     act(() => result.current.toggleRow("jan-off"));
 
-    const line: ChartInput = {
+    const line: SeriesInput = {
       data: input.data,
       spec: {
         type: "line",
@@ -70,7 +72,7 @@ describe("useChart", () => {
   });
 
   test("drops state for rows and series that disappeared", () => {
-    const { result, rerender } = renderHook((props: ChartInput) => useChart(props), { initialProps: input });
+    const { result, rerender } = renderHook((props: SeriesInput) => useChart(props), { initialProps: input });
     act(() => result.current.toggleSeries("online"));
     act(() => result.current.toggleRow("jan-on"));
     act(() => result.current.toggleRow("jan-off"));
@@ -81,7 +83,28 @@ describe("useChart", () => {
       selectedRowIds: ["jan-off"],
       selectedSeriesIds: [],
       hiddenSeriesIds: [],
+      hiddenRowIds: [],
+      drilldownNodeId: null,
     });
+  });
+
+  test("drops state that the new chart type cannot show", () => {
+    const { result, rerender } = renderHook((props: ChartInput) => useChart(props), {
+      initialProps: {
+        data: input.data,
+        spec: {
+          type: "pie",
+          category: { field: "channel", type: "nominal" },
+          value: { field: "revenue", type: "quantitative" },
+        },
+      },
+    });
+    act(() => result.current.toggleSlice("jan-on"));
+    act(() => result.current.toggleRow("jan-off"));
+    expect(result.current.model).toMatchObject({ type: "pie", total: 80 });
+
+    rerender(input);
+    expect(result.current.chart.getSnapshot().state).toMatchObject({ hiddenRowIds: [], selectedRowIds: ["jan-off"] });
   });
 
   test("keeps the state when the input is recreated on every render", () => {

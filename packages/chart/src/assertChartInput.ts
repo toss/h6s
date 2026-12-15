@@ -146,25 +146,33 @@ function validateCell(row: ChartRow, binding: Binding, path: string): void {
   }
 }
 
-/** Stacking needs one value per x and series. Combining rows is the application's job. */
-function validateStackPositions(rows: Map<string, IndexedRow>, x: Binding, series: Binding | undefined): void {
+/** Rejects rows that would be drawn in the same place. Combining rows is the application's job. */
+function validatePositions(
+  rows: Map<string, IndexedRow>,
+  first: Binding,
+  second: Binding | undefined,
+  message: string,
+): void {
   const positions = new Map<ChartValue | undefined, Set<ChartValue>>();
+  // A missing time or number has no place on the axis, so it cannot overlap another row.
+  const isOffAxis = (row: ChartRow, binding: Binding | undefined) =>
+    (binding?.kind === "temporal" || binding?.kind === "quantitative") && row[binding.field] === null;
+
   for (const { row, index } of rows.values()) {
-    const position = row[x.field];
-    // A missing time or number has no place on the axis, so it cannot overlap another row.
-    if (position === null && (x.kind === "temporal" || x.kind === "quantitative")) {
+    if (isOffAxis(row, first) || isOffAxis(row, second)) {
       continue;
     }
-    const seriesId = series && row[series.field];
-    const used = positions.get(seriesId) ?? new Set<ChartValue>();
-    if (used.has(position)) {
-      fail(`input.data.rows[${index}]`, "stacked charts allow only one row per x value and series");
+    const value = row[first.field];
+    const group = second && row[second.field];
+    const used = positions.get(group) ?? new Set<ChartValue>();
+    if (used.has(value)) {
+      fail(`input.data.rows[${index}]`, message);
     }
-    positions.set(seriesId, used.add(position));
+    positions.set(group, used.add(value));
   }
 }
 
-function validateProportions(rows: Map<string, IndexedRow>, valueField: string): void {
+function validateNonnegative(rows: Map<string, IndexedRow>, valueField: string): void {
   for (const { row, index } of rows.values()) {
     const value = row[valueField];
     if (typeof value === "number" && value < 0) {
@@ -259,10 +267,18 @@ export function assertChartInput(value: unknown): asserts value is ChartInput {
 
   const findBinding = (name: string) => bindings.find((binding) => binding.name === name);
   if (stacked) {
-    validateStackPositions(indexedRows, findBinding("x")!, findBinding("series"));
+    const message = "stacked charts allow only one row per x value and series";
+    validatePositions(indexedRows, findBinding("x")!, findBinding("series"), message);
   }
   if (type === "pie" || type === "donut") {
-    validateProportions(indexedRows, findBinding("value")!.field);
+    validateNonnegative(indexedRows, findBinding("value")!.field);
+  }
+  if (type === "heatmap") {
+    validatePositions(indexedRows, findBinding("x")!, findBinding("y"), "heatmaps allow only one row per cell");
+  }
+  const size = findBinding("size");
+  if (size) {
+    validateNonnegative(indexedRows, size.field);
   }
   const parent = findBinding("parent");
   if (parent) {

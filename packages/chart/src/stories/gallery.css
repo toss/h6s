@@ -1,0 +1,35 @@
+.chart-gallery {
+  --sequential-low: #cce3fd;
+  --sequential-high: #0e3d7e;
+  --series-4: #f2a600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .chart-gallery {
+    --sequential-low: #0e3d7e;
+    --sequential-high: #cce3fd;
+    --series-4: #d28e05;
+  }
+}
+
+.chart-gallery svg {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+}
+
+.chart-gallery text {
+  fill: var(--text-secondary);
+  font-size: 12px;
+}
+
+.chart-gallery .chart-gallery-strong {
+  fill: var(--text-primary);
+  font-weight: 600;
+}
+
+.chart-gallery output {
+  display: block;
+  min-height: 21px;
+  margin-top: 8px;
+}

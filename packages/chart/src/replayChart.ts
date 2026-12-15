@@ -1,12 +1,12 @@
 import { assertDenseArray, assertRecord, fail } from "./assertions";
 import { type ChartSnapshot, applyEvent, resolveCommand, validateSnapshot } from "./chartState";
-import type { ChartRow, ChartValue } from "./types";
+import type { ChartRow, ChartSpec, ChartValue } from "./types";
 
 /** Rebuilds the latest snapshot from a starting snapshot and its events. Throws a TypeError when either is invalid. */
-export function replayChart<Row extends Record<keyof Row, ChartValue> = ChartRow>(
-  initial: ChartSnapshot<Row>,
-  events: unknown,
-): ChartSnapshot<Row> {
+export function replayChart<
+  Row extends Record<keyof Row, ChartValue> = ChartRow,
+  Spec extends ChartSpec<Row> = ChartSpec<Row>,
+>(initial: ChartSnapshot<Row, Spec>, events: unknown): ChartSnapshot<Row, Spec> {
   const { snapshot, knownIds } = validateSnapshot(initial);
   assertDenseArray(events, "events");
   let state = snapshot.state;
@@ -18,5 +18,5 @@ export function replayChart<Row extends Record<keyof Row, ChartValue> = ChartRow
     }
     state = applyEvent(state, resolveCommand(state, knownIds, event, path));
   }
-  return { ...snapshot, state } as unknown as ChartSnapshot<Row>;
+  return { ...snapshot, state } as unknown as ChartSnapshot<Row, Spec>;
 }

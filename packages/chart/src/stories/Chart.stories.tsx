@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useMemo, useState } from "react";
 
-import { type Chart, type ChartInput, type ChartSpec, createChart, replayChart } from "../index";
+import { type Chart, type ChartInput, createChart, replayChart } from "../index";
 import { useChart, useChartStore } from "../react";
-import { SalesChart, type SalesRow } from "./SalesChart";
+import { SalesChart, type SalesRow, type SalesSpec } from "./SalesChart";
 
 const meta: Meta = {
   title: "Chart/useChart",
@@ -41,7 +41,7 @@ const specs = {
   "Grouped bar": { ...bindings, type: "bar" },
   Line: { ...bindings, type: "line" },
   "Stacked area": { ...bindings, type: "area", stack: "stacked" },
-} satisfies Record<string, ChartSpec<SalesRow>>;
+} satisfies Record<string, SalesSpec>;
 
 type SpecName = keyof typeof specs;
 
@@ -49,14 +49,14 @@ function isStacked(name: SpecName): boolean {
   return name.startsWith("Stacked");
 }
 
-function RestoredChart({ chart, name }: { chart: Chart<SalesRow>; name: SpecName }) {
+function RestoredChart({ chart, name }: { chart: Chart<SalesRow, SalesSpec>; name: SpecName }) {
   return <SalesChart title="Restored from log" stacked={isStacked(name)} result={useChartStore(chart)} />;
 }
 
 function Playground({ data }: { data: ChartInput<SalesRow>["data"] }) {
   const [name, setName] = useState<SpecName>("Stacked bar");
-  const [restored, setRestored] = useState<Chart<SalesRow> | null>(null);
-  const input = useMemo<ChartInput<SalesRow>>(() => ({ data, spec: specs[name] }), [data, name]);
+  const [restored, setRestored] = useState<Chart<SalesRow, SalesSpec> | null>(null);
+  const input = useMemo<ChartInput<SalesRow, SalesSpec>>(() => ({ data, spec: specs[name] }), [data, name]);
   const result = useChart(input);
 
   function restoreFromLog() {
@@ -65,7 +65,7 @@ function Playground({ data }: { data: ChartInput<SalesRow>["data"] }) {
       events: result.chart.getEvents(),
     });
     const { initial, events } = JSON.parse(saved);
-    setRestored(createChart(replayChart<SalesRow>(initial, events)));
+    setRestored(createChart(replayChart<SalesRow, SalesSpec>(initial, events)));
   }
 
   return (

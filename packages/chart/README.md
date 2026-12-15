@@ -3,7 +3,7 @@
 차트의 원본 데이터와 필드 매핑을 검증하고, 화면에 그릴 값을 계산하는 헤드리스 차트 라이브러리입니다.
 하나의 `ChartInput<Row>`에 `data`와 `spec`을 전달합니다. 같은 데이터에서 `spec`을 바꾸면 다른 차트를 표현할 수 있습니다.
 
-현재 제공하는 기능은 **입력 타입, 런타임 검증, 차트 모델 계산, 상태 관리와 replay, React 훅**입니다. 모델과 상태 관리는 `line`, `bar`, `area`만 지원합니다. 렌더링 컴포넌트, 확대 영역과 drilldown 상태는 아직 제공하지 않습니다.
+현재 제공하는 기능은 **입력 타입, 런타임 검증, 차트 모델 계산, 상태 관리와 replay, React 훅**입니다. 13가지 차트 종류를 모두 지원합니다. 렌더링 컴포넌트와 확대 영역 상태는 제공하지 않습니다.
 
 ## 사용 예제
 
@@ -57,9 +57,12 @@ interface ChartData<Row extends Record<keyof Row, ChartValue> = ChartRow> {
   readonly rows: readonly Readonly<Row>[];
 }
 
-interface ChartInput<Row extends Record<keyof Row, ChartValue> = ChartRow> {
+interface ChartInput<
+  Row extends Record<keyof Row, ChartValue> = ChartRow,
+  Spec extends ChartSpec<Row> = ChartSpec<Row>,
+> {
   readonly data: ChartData<Row>;
-  readonly spec: ChartSpec<Row>;
+  readonly spec: Spec;
 }
 ```
 
@@ -74,7 +77,8 @@ interface ChartInput<Row extends Record<keyof Row, ChartValue> = ChartRow> {
 | `SeriesBinding<Row>` | 문자열 필드를 시리즈 식별자로 연결 |
 | `StackMode` | 막대·영역 차트의 누적 방식 |
 | `ChartSpec<Row>` | 차트 종류에 따라 필요한 필드를 구분하는 유니온 |
-| `ChartInput<Row>` | 데이터와 매핑을 하나로 묶는 최상위 입력 |
+| `ChartSpecOf<Row, Type>` | 특정 차트 종류의 `spec`. 예: `ChartSpecOf<SalesRow, "bar">` |
+| `ChartInput<Row, Spec>` | 데이터와 매핑을 하나로 묶는 최상위 입력 |
 
 `ChartInput<SalesRow>`처럼 구체적인 행 타입을 지정하면 필드 자동완성과 값 타입 검사를 제공합니다.
 인덱스 시그니처가 없는 일반 `interface`도 사용할 수 있습니다.
@@ -145,7 +149,7 @@ const stackedInput = {
 ```ts
 import { createChartModel } from "@h6s/chart";
 
-const model = createChartModel<SalesRow>(stackedInput);
+const model = createChartModel(stackedInput);
 
 model.x.domain; // ["2026-01"]
 model.y.domain; // [0, 120]
@@ -153,16 +157,39 @@ model.series[0].points[0];
 // { rowId: "jan-online", x: "2026-01", y: 120, range: [0, 120], selected: false, row: { ... } }
 ```
 
+`model`의 타입은 `spec.type`에 따라 달라집니다. 외부 JSON처럼 종류를 미리 알 수 없으면 `model.type`을 확인한 뒤 사용합니다.
+
+### 선·막대·영역
+
 - **x축:** `nominal`과 `ordinal`은 처음 등장한 순서, `temporal`과 `quantitative`는 오름차순입니다. 각 시리즈의 점도 이 순서를 따릅니다.
 - **`range`:** 점이 차지하는 y 구간이며 항상 `[작은 값, 큰 값]`입니다. 누적하면 양수는 0 위로, 음수는 0 아래로 쌓입니다. `line`에서는 두 값이 같습니다.
 - **그릴 수 없는 점:** y가 `null`이거나, 시간·수치 x가 `null`이거나, 시리즈가 숨겨져 있으면 `range`가 `null`입니다. 점 자체는 목록에 남습니다.
 - **y축:** `bar`와 `area`는 항상 0을 포함하고, `line`은 값의 최솟값과 최댓값을 사용합니다. 그릴 값이 없으면 `[0, 0]`입니다.
 - **시리즈 ID:** `series` 매핑이 없으면 y 필드 이름을 ID로 사용합니다.
 
+### 나머지 종류
+
+| `model.type` | 그릴 항목 | 계산한 값 |
+| --- | --- | --- |
+| `scatter`, `bubble` | `series[].points` | 축 범위, 점의 `size`와 `size.domain` |
+| `pie`, `donut` | `slices` | 합계 `total`, 비율 `ratio`, 원에서의 시작과 끝 `range` |
+| `radar` | `series[].points` | 범주 순서, 0을 포함한 값 범위 |
+| `heatmap` | `cells` | 두 축의 순서, 값 범위 |
+| `boxplot` | `boxes` | 값 범위, 통계 `stats` |
+| `candlestick` | `candles` | x 순서, 가격 범위, 가격 `prices` |
+| `treemap`, `sunburst` | `nodes` | 하위 합계 `value`, 깊이 `depth`, 현재 노드에서 차지하는 구간 `range`, 현재 위치 `path` |
+
+- 비율과 구간은 0부터 1 사이의 값입니다. 각도나 사각형 배치는 렌더러가 계산합니다.
+- `stats`와 `prices`는 필요한 값이 하나라도 `null`이면 `null`입니다. `pie`와 `donut`은 합계가 0이면 `ratio`와 `range`가 `null`입니다.
+- 계층 차트에서 자식이 있는 노드의 `value`는 하위 리프의 합계입니다. 입력에 있던 부모 값은 `row`에 그대로 남습니다.
+- `nodes`는 부모가 항상 자식보다 먼저 나오는 평평한 배열입니다.
+
+### 상태 반영
+
 두 번째 인자로 선택하거나 숨긴 ID를 전달할 수 있습니다. 숨긴 시리즈는 `visible: false`로 남고 누적과 y축 범위에서 빠집니다. x축은 그대로 유지됩니다.
 
 ```ts
-createChartModel<SalesRow>(stackedInput, {
+createChartModel(stackedInput, {
   hiddenSeriesIds: ["offline"],
   selectedRowIds: ["jan-online"],
 });
@@ -175,7 +202,7 @@ createChartModel<SalesRow>(stackedInput, {
 ```ts
 import { createChart } from "@h6s/chart";
 
-const chart = createChart<SalesRow>(stackedInput);
+const chart = createChart(stackedInput);
 
 const result = chart.dispatch({ type: "series.visibility.toggle", seriesId: "online" });
 // { ok: true, event: { type: "series.visibility.set", seriesId: "online", visible: false } }
@@ -189,6 +216,8 @@ chart.getEvents(); // 확정된 이벤트 목록
 | 시리즈 표시 | `series.visibility.toggle` | `series.visibility.set`과 `visible` |
 | 시리즈 선택 | `series.selection.toggle` | `series.selection.set`과 `selected` |
 | 행 선택 | `row.selection.toggle` | `row.selection.set`과 `selected` |
+| `pie`·`donut` 조각 표시 | `row.visibility.toggle` | `row.visibility.set`과 `visible` |
+| `treemap`·`sunburst` 위치 | 없음 | `drilldown.set`과 `nodeId`. 최상위는 `null` |
 
 `set` 형태는 커맨드로도 보낼 수 있습니다. 이미 같은 상태이면 `event`가 `null`이고 기록하거나 구독자에게 알리지 않습니다.
 잘못된 커맨드는 예외 대신 `{ ok: false, message }`를 반환하며 차트를 바꾸지 않습니다. `dispatch`는 `unknown`도 받으므로 AI 응답을 그대로 전달할 수 있습니다.
@@ -215,7 +244,7 @@ React 18 이상에서 `@h6s/chart/react`를 사용합니다. 화면은 `model`�
 import { useChart } from "@h6s/chart/react";
 
 function SalesChart() {
-  const { model, toggleSeries } = useChart<SalesRow>(stackedInput);
+  const { model, toggleSeries } = useChart(stackedInput);
 
   return (
     <ul>
@@ -236,13 +265,15 @@ function SalesChart() {
 | `model` | 현재 상태로 계산한 차트 모델 |
 | `toggleSeries(seriesId)` | 시리즈를 표시하거나 숨김 |
 | `toggleRow(rowId)` | 행을 선택하거나 선택 해제 |
+| `toggleSlice(rowId)` | `pie`·`donut` 조각을 표시하거나 숨김 |
+| `drillDown(nodeId)` | `treemap`·`sunburst`의 노드로 이동. `null`이면 최상위로 이동 |
 | `chart` | 다른 커맨드를 보내거나 snapshot과 이벤트를 저장할 때 사용 |
 
-- 새 `input` 객체를 전달하면 차트를 다시 만듭니다. 남아 있는 행과 시리즈의 상태는 유지하고 이벤트 기록은 새로 시작합니다. 컴포넌트 안에서 `input`을 만든다면 `useMemo`를 사용합니다.
+- 새 `input` 객체를 전달하면 차트를 다시 만듭니다. 새 입력에서도 유효한 상태는 유지하고 이벤트 기록은 새로 시작합니다. 컴포넌트 안에서 `input`을 만든다면 `useMemo`를 사용합니다.
 - 잘못된 `input`은 렌더링 중에 `TypeError`를 던집니다. 외부 데이터는 먼저 `assertChartInput`으로 검증합니다.
 - React 밖에서 만든 차트는 `useChartStore(chart)`로 연결합니다. 반환값은 `useChart`와 같습니다.
 
-SVG로 그린 전체 예제는 Storybook의 **Chart → useChart**에서 볼 수 있습니다.
+SVG로 그린 전체 예제는 Storybook의 **Chart → useChart**와 **Chart → Gallery**에서 볼 수 있습니다.
 
 ## JSON 입력 검증
 
@@ -263,7 +294,8 @@ assertChartInput(restored);
 - `Date`, 함수, `undefined`, `NaN`, `Infinity`, 중첩 객체·배열은 행 값으로 허용하지 않습니다.
 - 행 타입의 `revenue?: number`처럼 생략 가능한 속성은 허용하지 않습니다. `revenue: number | null`을 사용합니다.
 - 시간 필드는 숫자 여부를 검사합니다. 초와 밀리초를 수치만으로 구별할 수 없으므로 UTC epoch milliseconds 단위는 생산자가 지켜야 합니다.
-- `pie`와 `donut`의 값은 음수일 수 없습니다. `null`과 `0`은 허용합니다.
+- `pie`와 `donut`의 값, `scatter`와 `bubble`의 `size`는 음수일 수 없습니다. `null`과 `0`은 허용합니다.
+- `heatmap`은 같은 칸에 행이 하나만 있어야 합니다.
 - 빈 `rows`는 허용합니다. 이때도 필수 매핑과 입력 구조를 검사하며, 실제 필드·값 검사는 행이 들어왔을 때 수행합니다.
 - JSON으로 보존되는 일반 객체와 빈칸 없는 배열을 사용합니다. 접근자, 심벌 속성, 열거되지 않는 속성, 클래스 인스턴스는 허용하지 않습니다.
 - `input`, `data`, `spec`, 필드 매핑에는 정의되지 않은 속성을 허용하지 않습니다. 원본 행에는 추가 기본값 필드를 넣을 수 있습니다. TypeScript의 구조적 타입 검사와 별개인 런타임 규칙입니다.

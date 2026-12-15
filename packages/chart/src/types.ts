@@ -92,7 +92,13 @@ export type ChartSpec<Row = ChartRow> = Readonly<
     }
 >;
 
-export interface ChartInput<Row extends Record<keyof Row, ChartValue> = ChartRow> {
+/** The spec for specific chart types, such as `ChartSpecOf<SalesRow, "bar">`. */
+export type ChartSpecOf<Row, Type extends ChartSpec["type"]> = ChartSpec<Row> & { readonly type: Type };
+
+export interface ChartInput<
+  Row extends Record<keyof Row, ChartValue> = ChartRow,
+  Spec extends ChartSpec<Row> = ChartSpec<Row>,
+> {
   readonly data: ChartData<Row>;
-  readonly spec: ChartSpec<Row>;
+  readonly spec: Spec;
 }

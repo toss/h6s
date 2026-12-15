@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { type ChartInput, type ChartRow, type ChartSpec, assertChartInput, createChartModel } from "./index";
+import {
+  type ChartInput,
+  type ChartRow,
+  type ChartSpec,
+  type ChartSpecOf,
+  assertChartInput,
+  createChartModel,
+} from "./index";
 
 const spec = {
   type: "bar",
@@ -9,6 +16,8 @@ const spec = {
   series: { field: "channel" },
   stack: "stacked",
 } satisfies ChartSpec;
+
+type CartesianSpec = ChartSpecOf<ChartRow, "line" | "bar" | "area">;
 
 function row(id: string, month: ChartRow[string], channel: string, revenue: number | null): ChartRow {
   return { id, month, channel, revenue };
@@ -21,8 +30,12 @@ const sales = [
   row("feb-off", "2월", "offline", null),
 ];
 
-function model(rows: readonly ChartRow[], chartSpec: ChartSpec = spec, state?: Parameters<typeof createChartModel>[1]) {
-  const input: ChartInput = { data: { keyField: "id", rows }, spec: chartSpec };
+function model(
+  rows: readonly ChartRow[],
+  chartSpec: CartesianSpec = spec,
+  state?: Parameters<typeof createChartModel>[1],
+) {
+  const input: ChartInput<ChartRow, CartesianSpec> = { data: { keyField: "id", rows }, spec: chartSpec };
   assertChartInput(input);
   return createChartModel(input, state);
 }
@@ -175,10 +188,5 @@ describe("createChartModel", () => {
   test("handles large data without exceeding the call stack", () => {
     const rows = Array.from({ length: 200_000 }, (_, index) => row(String(index), index, "a", index));
     expect(model(rows, { ...spec, x: { field: "month", type: "quantitative" } }).y.domain).toEqual([0, 199_999]);
-  });
-
-  test("rejects chart types without a model", () => {
-    const category = { field: "month", type: "ordinal" } as const;
-    expect(() => model(sales, { type: "pie", category, value: spec.y })).toThrow(/pie/);
   });
 });

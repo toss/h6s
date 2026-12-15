@@ -261,6 +261,30 @@ describe("proportion validation", () => {
   });
 });
 
+describe("overlap and size validation", () => {
+  const heatmap = { type: "heatmap", x: category, y: { field: "channel", type: "nominal" }, value: quantitative };
+
+  test("rejects two rows in one heatmap cell", () => {
+    const other = { ...row, id: "other", channel: "offline" };
+    expect(() => assertChartInput(input([row, other], heatmap))).not.toThrow();
+    expect(() => assertChartInput(input([row, other, { ...row, id: "same" }], heatmap))).toThrow(/rows\[2\]/);
+  });
+
+  test("ignores heatmap rows that are off either axis", () => {
+    const temporal = { ...heatmap, y: { field: "time", type: "temporal" } };
+    const rows = ["a", "b"].map((id) => ({ ...row, id, time: null }));
+    expect(() => assertChartInput(input(rows, temporal))).not.toThrow();
+  });
+
+  test.each(["scatter", "bubble"])("rejects negative sizes in %s but keeps null and zero", (type) => {
+    const spec = { type, x: category, y: quantitative, size: { field: "weight", type: "quantitative" } };
+    for (const weight of [null, 0, 3]) {
+      expect(() => assertChartInput(input([{ ...row, weight }], spec))).not.toThrow();
+    }
+    expect(() => assertChartInput(input([{ ...row, weight: -1 }], spec))).toThrow(/weight/);
+  });
+});
+
 describe("hierarchy validation", () => {
   const root = { id: "root", parentId: null, revenue: null };
   const leaf = { id: "leaf", parentId: "root", revenue: 10 };
