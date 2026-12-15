@@ -10,7 +10,8 @@ export type FieldOf<Row, Value> = string extends keyof Row
 
 export interface ChartData<Row extends Record<keyof Row, ChartValue> = ChartRow> {
   readonly keyField: FieldOf<Row, string>;
-  readonly rows: readonly Readonly<Row>[];
+  // Readonly<Row> would make TypeScript infer Row from the first row alone.
+  readonly rows: readonly Row[];
 }
 
 export type FieldBinding<Row = ChartRow> = Readonly<

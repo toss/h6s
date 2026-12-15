@@ -48,7 +48,7 @@ test("accepts interfaces without index signatures and preserves field types", ()
   expectTypeOf<ChartValue>().toEqualTypeOf<string | number | boolean | null>();
   expectTypeOf<FieldOf<SalesRow, string>>().toEqualTypeOf<"id" | "month" | "channel">();
   expectTypeOf<FieldOf<SalesRow, number | null>>().toEqualTypeOf<"revenue" | "time">();
-  expectTypeOf<ChartData<SalesRow>["rows"]>().toEqualTypeOf<readonly Readonly<SalesRow>[]>();
+  expectTypeOf<ChartData<SalesRow>["rows"]>().toEqualTypeOf<readonly SalesRow[]>();
   expectTypeOf<FieldBinding<SalesRow>>().toMatchTypeOf<FieldBinding>();
   expectTypeOf<Category<SalesRow>["type"]>().toEqualTypeOf<"nominal" | "ordinal">();
   expectTypeOf<Quantitative<SalesRow>["field"]>().toEqualTypeOf<"revenue" | "time">();
@@ -167,4 +167,34 @@ test("narrows the model by chart type", () => {
       spec: { type: "bar", x: { field: "month", type: "ordinal" }, y: { field: "reveneu", type: "quantitative" } },
     }),
   ).toBeFunction();
+});
+
+test("infers rows whose values have different types", () => {
+  const mixed = {
+    data: {
+      keyField: "id",
+      rows: [
+        { id: "a", month: "Jan", channel: "online", revenue: 120, time: 1 },
+        { id: "b", month: "Jan", channel: "offline", revenue: null, time: 1 },
+      ],
+    },
+    spec: input.spec,
+  } satisfies ChartInput<SalesRow>;
+
+  const chart = createChart(mixed);
+  expectTypeOf(chart.getModel()).toMatchTypeOf<CartesianModel>();
+  expectTypeOf(chart.getModel().series[0].points[0].row.revenue).toEqualTypeOf<number | null>();
+  expectTypeOf(createChartModel(mixed).series[0].points[0].row.channel).toEqualTypeOf<"online" | "offline">();
+
+  const inline = createChartModel({
+    data: {
+      keyField: "id",
+      rows: [
+        { id: "all", parent: null, amount: null },
+        { id: "app", parent: "all", amount: 3 },
+      ],
+    },
+    spec: { type: "treemap", parent: { field: "parent" }, value: { field: "amount", type: "quantitative" } },
+  });
+  expectTypeOf(inline.nodes[0].row.amount).toEqualTypeOf<number | null>();
 });

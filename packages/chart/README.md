@@ -54,7 +54,7 @@ type ChartRow = Readonly<Record<string, ChartValue>>;
 
 interface ChartData<Row extends Record<keyof Row, ChartValue> = ChartRow> {
   readonly keyField: FieldOf<Row, string>;
-  readonly rows: readonly Readonly<Row>[];
+  readonly rows: readonly Row[];
 }
 
 interface ChartInput<
