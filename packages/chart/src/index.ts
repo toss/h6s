@@ -1,4 +1,6 @@
 export { assertChartInput } from "./assertChartInput";
+export { createChartModel } from "./createChartModel";
+export type { ChartModel, ChartPoint, ChartSeries, ChartState } from "./createChartModel";
 export type {
   Category,
   ChartData,

@@ -1,9 +1,9 @@
 # @h6s/chart
 
-차트의 원본 데이터와 필드 매핑을 정의하고 검증하는 헤드리스 입력 계약입니다.
+차트의 원본 데이터와 필드 매핑을 검증하고, 화면에 그릴 값을 계산하는 헤드리스 차트 라이브러리입니다.
 하나의 `ChartInput<Row>`에 `data`와 `spec`을 전달합니다. 같은 데이터에서 `spec`을 바꾸면 다른 차트를 표현할 수 있습니다.
 
-현재 제공하는 기능은 **입력 타입과 런타임 검증**입니다. `useChart`, 렌더링 컴포넌트, 상태·커맨드·이벤트·replay는 아직 제공하지 않습니다.
+현재 제공하는 기능은 **입력 타입, 런타임 검증, 차트 모델 계산**입니다. 모델은 `line`, `bar`, `area`만 지원합니다. `useChart`, 렌더링 컴포넌트, 커맨드·이벤트·replay는 아직 제공하지 않습니다.
 
 ## 사용 예제
 
@@ -121,7 +121,7 @@ const typo: FieldBinding<SalesRow> = { type: "quantitative", field: "reveneu" };
 | `treemap`, `sunburst` | `parent`, 수치 `value` | — |
 
 위 표의 범주는 `nominal` 또는 `ordinal`입니다. 별도 제한이 없는 `x`, `y`는 네 가지 의미 타입을 모두 사용할 수 있습니다.
-버블 차트의 `size`는 선택 속성입니다. 실제 크기·좌표·정렬 계산은 렌더러의 책임입니다.
+버블 차트의 `size`는 선택 속성입니다. 픽셀 단위의 크기와 좌표 계산은 렌더러의 책임입니다.
 
 ## 누적
 
@@ -136,6 +136,36 @@ const stackedInput = {
 
 누적할 때는 같은 `x`와 시리즈를 가진 행이 하나만 있어야 합니다. 행이 여러 개면 앱에서 먼저 집계합니다.
 `line`은 `stack`을 허용하지 않으므로 누적 차트를 선 차트로 바꿀 때는 `stack`을 제거합니다.
+
+## 차트 모델
+
+`createChartModel`은 검증된 입력에서 축 순서, 시리즈, 값 범위를 계산합니다. 픽셀 좌표와 색상은 포함하지 않습니다.
+
+```ts
+import { createChartModel } from "@h6s/chart";
+
+const model = createChartModel<SalesRow>(stackedInput);
+
+model.x.domain; // ["2026-01"]
+model.y.domain; // [0, 120]
+model.series[0].points[0];
+// { rowId: "jan-online", x: "2026-01", y: 120, range: [0, 120], selected: false, row: { ... } }
+```
+
+- **x축:** `nominal`과 `ordinal`은 처음 등장한 순서, `temporal`과 `quantitative`는 오름차순입니다. 각 시리즈의 점도 이 순서를 따릅니다.
+- **`range`:** 점이 차지하는 y 구간이며 항상 `[작은 값, 큰 값]`입니다. 누적하면 양수는 0 위로, 음수는 0 아래로 쌓입니다. `line`에서는 두 값이 같습니다.
+- **그릴 수 없는 점:** y가 `null`이거나, 시간·수치 x가 `null`이거나, 시리즈가 숨겨져 있으면 `range`가 `null`입니다. 점 자체는 목록에 남습니다.
+- **y축:** `bar`와 `area`는 항상 0을 포함하고, `line`은 값의 최솟값과 최댓값을 사용합니다. 그릴 값이 없으면 `[0, 0]`입니다.
+- **시리즈 ID:** `series` 매핑이 없으면 y 필드 이름을 ID로 사용합니다.
+
+두 번째 인자로 선택하거나 숨긴 ID를 전달할 수 있습니다. 숨긴 시리즈는 `visible: false`로 남고 누적과 y축 범위에서 빠집니다. x축은 그대로 유지됩니다.
+
+```ts
+createChartModel<SalesRow>(stackedInput, {
+  hiddenSeriesIds: ["offline"],
+  selectedRowIds: ["jan-online"],
+});
+```
 
 ## JSON 입력 검증
 

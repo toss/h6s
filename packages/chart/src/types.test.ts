@@ -12,6 +12,7 @@ import {
   type Quantitative,
   type SeriesBinding,
   assertChartInput,
+  createChartModel,
 } from "./index";
 
 interface SalesRow {
@@ -111,4 +112,12 @@ test("allows stack only in bar and area charts", () => {
   // @ts-expect-error 누적 막대를 선으로 바꿀 때는 stack을 제거해야 한다.
   const stackedLine: ChartSpec<SalesRow> = { ...stackedSpec, type: "line" };
   expectTypeOf([bar, area, unknownMode, stackedLine]).toBeArray();
+});
+
+test("keeps the application row type in the model", () => {
+  const model = createChartModel<SalesRow>(input);
+  expectTypeOf(model.series[0].points[0].row).toEqualTypeOf<Readonly<SalesRow>>();
+
+  const inferred = createChartModel(input);
+  expectTypeOf(inferred.series[0].points[0].row.revenue).toEqualTypeOf<number>();
 });
