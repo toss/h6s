@@ -1,3 +1,4 @@
+import { assertDenseArray, assertKeys, assertRecord, fail, required } from "./assertions";
 import type { ChartInput, ChartRow, ChartValue, FieldBinding } from "./types";
 
 type BindingKind = FieldBinding["type"] | "series" | "parent";
@@ -23,59 +24,6 @@ interface IndexedRow {
 const fieldTypes = ["quantitative", "temporal", "nominal", "ordinal"] as const;
 const quantitative = ["quantitative"] as const;
 const category = ["nominal", "ordinal"] as const;
-
-function fail(path: string, message: string): never {
-  throw new TypeError(`${path}: ${message}`);
-}
-
-function assertRecord(value: unknown, path: string): asserts value is Record<string, unknown> {
-  if (value === null || typeof value !== "object") {
-    fail(path, "expected a plain object");
-  }
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    fail(path, "expected a plain object");
-  }
-  for (const key of Reflect.ownKeys(value)) {
-    if (typeof key !== "string") {
-      fail(path, "symbol properties are not supported");
-    }
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
-    if (!descriptor.enumerable || !("value" in descriptor)) {
-      fail(`${path}[${JSON.stringify(key)}]`, "expected an enumerable data property");
-    }
-  }
-}
-
-function assertKeys(value: Record<string, unknown>, path: string, allowed: readonly string[]): void {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
-      fail(`${path}.${key}`, "unsupported property");
-    }
-  }
-}
-
-function required(value: Record<string, unknown>, key: string, path: string): unknown {
-  if (!Object.hasOwn(value, key)) {
-    fail(`${path}.${key}`, "required property is missing");
-  }
-  return value[key];
-}
-
-function assertRows(value: unknown): asserts value is unknown[] {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) {
-    fail("input.data.rows", "expected an array");
-  }
-  if (Reflect.ownKeys(value).length !== value.length + 1) {
-    fail("input.data.rows", "expected a dense array without extra properties");
-  }
-  for (let index = 0; index < value.length; index++) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, index);
-    if (!descriptor?.enumerable || !("value" in descriptor)) {
-      fail(`input.data.rows[${index}]`, "expected an own enumerable data element");
-    }
-  }
-}
 
 function assertRow(value: unknown, path: string): asserts value is ChartRow {
   assertRecord(value, path);
@@ -289,7 +237,7 @@ export function assertChartInput(value: unknown): asserts value is ChartInput {
     fail("input.data.keyField", "expected a string field name");
   }
   const rows = required(data, "rows", "input.data");
-  assertRows(rows);
+  assertDenseArray(rows, "input.data.rows");
   const { type, stacked, bindings } = validateSpec(required(value, "spec", "input"));
   const indexedRows = new Map<string, IndexedRow>();
 

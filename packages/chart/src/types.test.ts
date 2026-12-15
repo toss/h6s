@@ -2,6 +2,8 @@ import { expectTypeOf, test } from "vitest";
 
 import {
   type Category,
+  type Chart,
+  type ChartCommand,
   type ChartData,
   type ChartInput,
   type ChartRow,
@@ -12,6 +14,7 @@ import {
   type Quantitative,
   type SeriesBinding,
   assertChartInput,
+  createChart,
   createChartModel,
 } from "./index";
 
@@ -120,4 +123,13 @@ test("keeps the application row type in the model", () => {
 
   const inferred = createChartModel(input);
   expectTypeOf(inferred.series[0].points[0].row.revenue).toEqualTypeOf<number>();
+});
+
+test("keeps the application row type in the chart", () => {
+  const chart = createChart(input);
+  expectTypeOf(chart.getModel().series[0].points[0].row.channel).toEqualTypeOf<"online">();
+  expectTypeOf(createChart<SalesRow>(input)).toEqualTypeOf<Chart<SalesRow>>();
+
+  // @ts-expect-error 이벤트에 없는 ID 속성이다.
+  chart.dispatch({ type: "series.visibility.toggle", rowId: "jan-online" } satisfies ChartCommand);
 });

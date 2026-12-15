@@ -3,7 +3,7 @@
 차트의 원본 데이터와 필드 매핑을 검증하고, 화면에 그릴 값을 계산하는 헤드리스 차트 라이브러리입니다.
 하나의 `ChartInput<Row>`에 `data`와 `spec`을 전달합니다. 같은 데이터에서 `spec`을 바꾸면 다른 차트를 표현할 수 있습니다.
 
-현재 제공하는 기능은 **입력 타입, 런타임 검증, 차트 모델 계산**입니다. 모델은 `line`, `bar`, `area`만 지원합니다. `useChart`, 렌더링 컴포넌트, 커맨드·이벤트·replay는 아직 제공하지 않습니다.
+현재 제공하는 기능은 **입력 타입, 런타임 검증, 차트 모델 계산, 상태 관리와 replay**입니다. 모델과 상태 관리는 `line`, `bar`, `area`만 지원합니다. `useChart`, 렌더링 컴포넌트, 확대 영역과 drilldown 상태는 아직 제공하지 않습니다.
 
 ## 사용 예제
 
@@ -79,6 +79,7 @@ interface ChartInput<Row extends Record<keyof Row, ChartValue> = ChartRow> {
 `ChartInput<SalesRow>`처럼 구체적인 행 타입을 지정하면 필드 자동완성과 값 타입 검사를 제공합니다.
 인덱스 시그니처가 없는 일반 `interface`도 사용할 수 있습니다.
 행 타입을 생략한 `ChartInput`이나 문자열 인덱스 시그니처가 있는 행 타입은 동적 필드 이름을 허용하므로 런타임 검증이 필요합니다.
+동적 입력을 변수에 담을 때는 `satisfies ChartInput` 대신 `const input: ChartInput = ...`로 선언해야 다른 함수에 그대로 전달할 수 있습니다.
 
 ## 필드 매핑
 
@@ -166,6 +167,45 @@ createChartModel<SalesRow>(stackedInput, {
   selectedRowIds: ["jan-online"],
 });
 ```
+
+## 상태와 replay
+
+`createChart`는 입력을 검증하고 선택·숨김 상태를 관리합니다. React에 의존하지 않습니다.
+
+```ts
+import { createChart } from "@h6s/chart";
+
+const chart = createChart<SalesRow>(stackedInput);
+
+const result = chart.dispatch({ type: "series.visibility.toggle", seriesId: "online" });
+// { ok: true, event: { type: "series.visibility.set", seriesId: "online", visible: false } }
+
+chart.getModel(); // 바뀐 상태로 계산한 모델
+chart.getEvents(); // 확정된 이벤트 목록
+```
+
+| 대상 | 요청 | 확정된 이벤트 |
+| --- | --- | --- |
+| 시리즈 표시 | `series.visibility.toggle` | `series.visibility.set`과 `visible` |
+| 시리즈 선택 | `series.selection.toggle` | `series.selection.set`과 `selected` |
+| 행 선택 | `row.selection.toggle` | `row.selection.set`과 `selected` |
+
+`set` 형태는 커맨드로도 보낼 수 있습니다. 이미 같은 상태이면 `event`가 `null`이고 기록하거나 구독자에게 알리지 않습니다.
+잘못된 커맨드는 예외 대신 `{ ok: false, message }`를 반환하며 차트를 바꾸지 않습니다. `dispatch`는 `unknown`도 받으므로 AI 응답을 그대로 전달할 수 있습니다.
+
+시작 snapshot과 이벤트를 저장하면 같은 상태를 복원할 수 있습니다.
+
+```ts
+import { replayChart } from "@h6s/chart";
+
+const saved = JSON.stringify({ initial: chart.getInitialSnapshot(), events: chart.getEvents() });
+
+const { initial, events } = JSON.parse(saved);
+const restored = createChart(replayChart(initial, events));
+```
+
+`replayChart`는 결과가 확정된 `set` 이벤트만 받고, 잘못된 snapshot이나 이벤트에는 위치를 포함한 `TypeError`를 던집니다.
+`createChart`는 snapshot도 받습니다. 이때 이벤트 목록은 비어 있는 상태로 시작합니다.
 
 ## JSON 입력 검증
 
