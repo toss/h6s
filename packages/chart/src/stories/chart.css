@@ -1,0 +1,111 @@
+.chart-demo {
+  color-scheme: light;
+  --surface: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e5e5e5;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  max-width: 600px;
+  padding: 24px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .chart-demo {
+    color-scheme: dark;
+    --surface: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #383838;
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+  }
+}
+
+.chart-demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 12px 0;
+}
+
+.chart-demo-legend button {
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chart-demo-legend button[aria-pressed="false"] {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.chart-demo-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+}
+
+.chart-demo-plot {
+  position: relative;
+}
+
+.chart-demo-plot svg {
+  display: block;
+  width: 100%;
+}
+
+.chart-demo-plot text {
+  fill: var(--text-secondary);
+  font-size: 12px;
+}
+
+.chart-demo-mark {
+  cursor: pointer;
+  outline: none;
+}
+
+.chart-demo-mark:hover .chart-demo-shape,
+.chart-demo-mark:focus-visible .chart-demo-shape,
+.chart-demo-mark[aria-pressed="true"] .chart-demo-shape {
+  stroke: var(--text-primary);
+  stroke-width: 2;
+}
+
+.chart-demo-tooltip {
+  position: absolute;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--text-primary);
+  color: var(--surface);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+}
+
+.chart-demo table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-demo th,
+.chart-demo td {
+  padding: 4px 16px 4px 0;
+  text-align: left;
+}
+
+.chart-demo pre {
+  overflow: auto;
+  max-height: 160px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}

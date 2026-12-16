@@ -124,6 +124,12 @@ pnpm storybook
 
 ## 기타 패키지
 
+### @h6s/chart
+
+13가지 차트를 지원하는 헤드리스 차트 라이브러리예요. 축 순서, 누적, 비율을 계산해 주고 화면은 직접 그려요.
+
+[문서](https://h6s.dev/docs/chart/get-started) · [패키지](./packages/chart/)
+
 ### @h6s/table
 
 > **유지보수 모드** — 안정적이며 버그 수정만 진행해요.

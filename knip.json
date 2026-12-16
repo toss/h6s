@@ -6,9 +6,6 @@
     },
     "docs/calendar": {
       "entry": ["app/**/_meta.ts", "mdx-components.tsx", "app/docs/examples/**/*.{ts,tsx,css}"]
-    },
-    "packages/chart": {
-      "ignoreDependencies": ["@types/react", "react"]
     }
   }
 }

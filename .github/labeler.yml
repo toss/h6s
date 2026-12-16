@@ -4,5 +4,8 @@
 "package:calendar":
   - packages/calendar/**
 
+"package:chart":
+  - packages/chart/**
+
 "website":
   - website/**
